@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 import os
+from backend.app.config import settings
 
 from spark.services.pipeline import OrbitalSparkPipeline
 
@@ -22,8 +23,15 @@ def process_pipeline():
     """Executes the Spark processing pipeline on the demo dataset."""
     global latest_candidates
     pipeline = get_pipeline()
-    data_path = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'data', 'demo_orbitals.json')
+    if settings.orbital_data_mode == "live":
+        data_path = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'data', 'live_orbitals.json')
+    else:
+        data_path = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'data', 'demo_orbitals.json')
+        
     data_path = os.path.abspath(data_path)
+    
+    if not os.path.exists(data_path):
+        raise HTTPException(status_code=400, detail=f"Data file not found at {data_path}. Please refresh data source.")
     
     try:
         candidates_df = pipeline.process(data_path, format="json")
