@@ -1,57 +1,83 @@
 # DietCode STM
+Prototype Version: 1.0.0
 
-## Project Overview
-DietCode is a Space Traffic Management (STM) decision-support system prototype designed for Smart India Hackathon 2026. This system is intended to process orbital data, compute physics-based propagation, calculate conjunction risks, and propose evasive maneuvers using a combination of physics, ML, and agentic AI. 
+DietCode STM is an end-to-end Space Traffic Management decision-support system prototype designed for the Smart India Hackathon 2026.
 
-**Important Limitation:**
-DietCode is a research/prototype decision-support system and is not certified for autonomous spacecraft operation or real spacecraft command execution.
+## TECHNOLOGY STACK
+- **Backend:** Python 3.12, FastAPI
+- **Frontend:** React, TypeScript, Vite, Recharts
+- **Data Processing:** Apache Spark (PySpark)
+- **Scientific:** SGP4 (Python `sgp4`)
+- **Machine Learning:** PyTorch (LSTM), TensorFlow/Keras (Classifier)
 
-## Problem Statement
-Space is becoming increasingly congested. DietCode aims to streamline conjunction assessment, evaluate uncertainties through Monte Carlo methods, and assist operators by optimizing maneuver plans based on safety and fuel trade-offs.
+## ARCHITECTURE
+The system operates as a unified pipeline:
+Space-Track Data $\rightarrow$ Spark Filtering $\rightarrow$ SGP4 Conjunction Analysis $\rightarrow$ ML Risk Classification $\rightarrow$ Monte Carlo Uncertainty $\rightarrow$ Maneuver Optimization $\rightarrow$ Human-in-the-Loop Dashboard.
 
-## Architecture
-The system architecture includes:
-- **Data Ingestion:** Space-Track and Local/Synthetic providers.
-- **Physics Engine:** Deterministic C++ orbital propagation (the single source of truth).
-- **ML/AI:** PyTorch/TensorFlow for risk classification, and LLM Agents for maneuver explanation and operator orchestration.
-- **Processing:** Apache Spark for large-scale filtering.
-- **Simulation:** Monte Carlo methodology for risk assessment.
-- **UI:** A serious, statistics-heavy operator dashboard built with React/TypeScript.
-
-## Technology Stack
-- **Backend:** Python, FastAPI
-- **Scientific:** C++, Python
-- **Data Processing:** Apache Spark
-- **ML:** PyTorch, TensorFlow / Keras
-- **AI Layer:** LLM Provider Abstraction (Initial: Gemini)
-- **Database:** PostgreSQL
-- **Frontend:** React, TypeScript
-
-## Development Phases
-- **Phase 0:** Project Foundation & Architecture (Completed)
-- **Phase 1:** Real Orbital Data & Astrodynamics Foundation (Current Phase)
-- **Future Phases:** Iterative implementation of ML, UI, and agent layers.
-
-## Development Setup
-This project currently provides the foundation (Phase 0).
-To run the backend tests:
-```bash
+## SETUP
+The system requires a Python 3.12 environment and Node.js.
+```powershell
+# 1. Setup Python Environment
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest backend/tests/
-```
-To run the FastAPI server:
-```bash
-uvicorn backend.app.main:app --reload
-```
-To run the frontend:
-```bash
+
+# 2. Setup Frontend Environment
 cd frontend
 npm install
-npm run dev
 ```
 
-## Environment Variables
-See `.env.example` for the required environment variables. Never commit actual secrets or credentials to this repository.
+## DEMO MODE
+By default, the system runs in DEMO mode (`ORBITAL_DATA_MODE=demo`). 
+This mode requires no external credentials. It uses deterministic, seeded synthetic orbital data to guarantee reproducible scientific evaluation during demonstrations. 
 
-## Scientific Architecture Overview
-See `docs/scientific_architecture.md` for details on orbital state representation, propagation methods, conjunction analysis, maneuver workflows, and the Monte Carlo methodology.
+## LIVE MODE
+To enable LIVE mode, edit `.env`:
+```env
+ORBITAL_DATA_MODE=live
+SPACE_TRACK_USERNAME=your_username
+SPACE_TRACK_PASSWORD=your_password
+```
+The system will dynamically pull the latest orbital catalog from Space-Track.
+
+## TESTING
+The repository contains 31 automated tests encompassing unit logic and scientific bounds checking.
+```powershell
+.\venv\Scripts\Activate.ps1
+pytest backend\tests spark\tests ml\tests simulation\tests
+```
+
+## FRONTEND
+The React dashboard (`frontend/`) visualizes system health, conjunction metrics, and ML outputs.
+```powershell
+cd frontend
+npm run dev
+npm run build
+```
+
+## BACKEND
+The FastAPI backend orchestrates the workflow and provides REST endpoints.
+```powershell
+.\venv\Scripts\Activate.ps1
+uvicorn backend.app.main:app --reload
+```
+
+## SCIENTIFIC PIPELINE
+Please refer to `docs/scientific_architecture.md` for a comprehensive breakdown of the deterministic SGP4 propagation, Monte Carlo methodology, and maneuver optimization algorithms.
+
+## SAFETY BOUNDARY
+**SIMULATION ONLY. NO FLIGHT UPLINK.**
+The operator approval workflow generates a simulated command package for auditing and logging purposes only. DietCode is a decision-support prototype and is physically incapable of transmitting commands to spacecraft.
+
+## KNOWN LIMITATIONS
+- System scales to thousands of objects using Spark, but production deployment would require cluster provisioning.
+- SGP4 is an analytical propagator (TEME frame). Deep-space precision would require a numerical force model integration.
+- ML outputs are strictly for decision support and do not override physical reality.
+
+## DEMO INSTRUCTIONS
+To start the system quickly on Windows:
+```powershell
+cd scripts
+.\start_demo.ps1
+```
+For detailed, step-by-step presentation instructions, see `docs/demo_runbook.md`.

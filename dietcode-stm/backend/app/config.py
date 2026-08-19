@@ -2,6 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_env: str = "development"
+    orbital_data_mode: str = "demo"
     database_url: str = ""
     gemini_api_key: str = ""
     openai_api_key: str = ""
