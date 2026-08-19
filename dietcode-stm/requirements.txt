@@ -6,3 +6,7 @@ pytest>=7.0.0
 httpx>=0.24.1
 sgp4>=2.23
 numpy>=1.24.0
+pyspark>=3.4.0
+torch
+tensorflow
+scikit-learn
