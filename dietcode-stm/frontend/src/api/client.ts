@@ -74,3 +74,13 @@ export const resetAssessments = async () => {
   const { data } = await apiClient.post('/assessments/reset');
   return data;
 };
+
+export const fetchCatalogState = async () => {
+  const { data } = await apiClient.get('/orbits/catalog-state');
+  return data;
+};
+
+export const fetchAssessmentVisualization = async (id: string) => {
+  const { data } = await apiClient.get(`/assessments/${id}/visualization`);
+  return data;
+};

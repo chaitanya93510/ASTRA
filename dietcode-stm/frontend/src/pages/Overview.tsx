@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { fetchOverview, fetchDataSourceStatus, refreshDataSource, fetchAssessments, createAssessment, fetchSystemValidation, fetchSystemHealth, resetAssessments } from '../api/client';
-import { RefreshCw, Database, Play, AlertOctagon, RotateCcw } from 'lucide-react';
+import { RefreshCw, Database, Play, AlertOctagon, RotateCcw, Crosshair, Activity, Cpu } from 'lucide-react';
+import OrbitalVisualization from '../components/OrbitalVisualization';
 
 export default function Overview() {
   const navigate = useNavigate();
@@ -67,30 +68,26 @@ export default function Overview() {
 
   if (isHealthError || isOverviewError) {
     return (
-      <div className="flex-col" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '1rem' }}>
+      <div className="flex-col w-full" style={{ height: '100%', alignItems: 'center', justifyContent: 'center', gap: '1rem', backgroundColor: 'var(--bg-main)' }}>
         <AlertOctagon size={64} className="text-danger" />
-        <h1 className="text-xl font-bold text-danger">BACKEND UNAVAILABLE</h1>
-        <div className="text-secondary">Cannot connect to DietCode STM Backend API. Is it running?</div>
+        <h1 className="text-xl font-bold text-danger">SYSTEM OFFLINE</h1>
+        <div className="text-secondary font-mono">NO CONNECTION TO BACKEND TELEMETRY</div>
       </div>
     );
   }
 
   if (health?.components?.orbital_data === 'UNAVAILABLE' || statusData?.status?.includes('ERROR')) {
     return (
-      <div className="flex-col" style={{ alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: '1rem' }}>
+      <div className="flex-col w-full" style={{ height: '100%', alignItems: 'center', justifyContent: 'center', gap: '1rem', backgroundColor: 'var(--bg-main)' }}>
         <AlertOctagon size={64} className="text-warning" />
         <h1 className="text-xl font-bold text-warning">DATA SOURCE UNAVAILABLE</h1>
-        <div className="text-secondary text-center" style={{ maxWidth: '400px' }}>
-          API is reachable, but the configured orbital data source is unavailable. 
-          If in LIVE mode, verify Space-Track credentials in .env. 
-          Otherwise switch to DEMO mode.
-        </div>
+        <div className="text-secondary font-mono">VERIFY CREDENTIALS OR SWITCH TO DEMO MODE</div>
       </div>
     );
   }
 
   if (isLoading) {
-    return <div className="text-secondary">LOADING DASHBOARD METRICS...</div>;
+    return <div className="p-4 font-mono text-secondary">INITIALIZING SUBSYSTEMS...</div>;
   }
 
   // Format chart data
@@ -107,184 +104,197 @@ export default function Overview() {
     'UNKNOWN': 'var(--text-secondary)'
   };
 
+  const highRiskCount = assessments?.filter((a: any) => a.risk_class === 'CRITICAL' || a.risk_class === 'HIGH').length || 0;
+
   return (
-    <div className="flex-col" style={{ gap: '2rem' }}>
-      
-      {/* KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem' }}>
-        <div className="kpi-card">
-          <div className="kpi-value">{data?.kpis.tracked_objects.toLocaleString()}</div>
-          <div className="kpi-label">TRACKED OBJECTS</div>
+    <div className="control-room-grid">
+      {/* LEFT OPERATIONS PANEL */}
+      <div className="panel-region region-left">
+        <div className="panel">
+          <div className="panel-header"><Activity size={14}/> SYSTEM METRICS</div>
+          <div className="flex-col">
+            <div className="flex-row justify-between">
+              <span className="data-label">TRACKED OBJECTS</span>
+              <span className="data-value">{data?.kpis.tracked_objects.toLocaleString()}</span>
+            </div>
+            <div className="flex-row justify-between mt-2">
+              <span className="data-label">TOTAL ASSESSMENTS</span>
+              <span className="data-value">{data?.system_metrics?.total_assessments || 0}</span>
+            </div>
+            <div className="flex-row justify-between mt-2">
+              <span className="data-label">HIGH RISK EVENTS</span>
+              <span className="data-value text-danger">{data?.kpis.high_risk_events}</span>
+            </div>
+            <div className="flex-row justify-between mt-2">
+              <span className="data-label">AVG PROCESS TIME</span>
+              <span className="data-value">{data?.kpis.data_processing_time_ms} ms</span>
+            </div>
+          </div>
         </div>
-        <div className="kpi-card">
-          <div className="kpi-value">{data?.system_metrics?.total_assessments || 0}</div>
-          <div className="kpi-label">TOTAL ASSESSMENTS</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-value text-danger">{data?.kpis.high_risk_events}</div>
-          <div className="kpi-label">HIGH RISK EVENTS</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-value">{data?.kpis.data_processing_time_ms} ms</div>
-          <div className="kpi-label">AVG PROCESSING TIME</div>
+
+        <div className="panel" style={{ flex: 1, borderBottom: 'none' }}>
+          <div className="panel-header"><Crosshair size={14}/> ACTIVE ASSESSMENTS</div>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>RISK</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {assessments?.slice(0, 15).map((a: any) => (
+                <tr key={a.assessment_id} className="clickable" onClick={() => navigate(`/conjunctions/${a.assessment_id}`)}>
+                  <td className="font-mono">{a.assessment_id.substring(0, 5)}</td>
+                  <td className={`font-mono ${a.risk_class === 'CRITICAL' || a.risk_class === 'HIGH' ? 'text-danger font-bold' : ''}`}>
+                    {a.risk_class || 'UNK'}
+                  </td>
+                  <td>
+                    <div className={`status-dot ${a.status === 'APPROVED' ? 'safe' : a.status === 'REJECTED' ? 'danger' : a.status === 'AWAITING_OPERATOR' ? 'warning' : 'info'}`} title={a.status}></div>
+                  </td>
+                </tr>
+              ))}
+              {!assessments?.length && (
+                <tr><td colSpan={3} className="text-secondary text-center">NO DATA</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '2rem' }}>
-        {/* DATA SOURCE CONTROL */}
-        <div className="panel" style={{ borderColor: statusData?.mode === 'LIVE' ? 'var(--color-info)' : 'var(--border-color)' }}>
-          <div className="panel-header flex-row"><Database size={16}/> DATA SOURCE</div>
+      {/* MAIN OPERATIONS AREA - VISUALIZATION */}
+      <div className="panel-region region-main flex-col" style={{ padding: 0 }}>
+        <div className="panel-header" style={{ position: 'absolute', top: '1rem', left: '1rem', zIndex: 10 }}>ORBITAL ENVIRONMENT OVERVIEW</div>
+        <OrbitalVisualization />
+      </div>
+
+      {/* RIGHT ANALYSIS PANEL */}
+      <div className="panel-region region-right">
+        <div className="panel" style={{ borderTop: statusData?.mode === 'LIVE' ? '2px solid var(--color-info)' : '2px solid var(--border-color)' }}>
+          <div className="panel-header"><Database size={14}/> DATA SOURCE</div>
           {statusData ? (
-            <div className="flex-col" style={{ gap: '1rem', marginTop: '1rem' }}>
+            <div className="flex-col">
               <div className="flex-row justify-between">
-                <span className="text-secondary">MODE</span>
-                <span className={statusData.mode === 'LIVE' ? "text-safe font-bold" : "text-warning font-bold"}>
-                  ● {statusData.mode}
+                <span className="data-label">MODE</span>
+                <span className={statusData.mode === 'LIVE' ? "text-safe font-bold font-mono" : "text-warning font-bold font-mono"}>
+                  {statusData.mode}
                 </span>
               </div>
-              <div className="flex-row justify-between">
-                <span className="text-secondary">PROVIDER</span>
-                <span className="font-mono">{statusData.provider}</span>
+              <div className="flex-row justify-between mt-2">
+                <span className="data-label">PROVIDER</span>
+                <span className="data-value text-sm">{statusData.provider}</span>
               </div>
-              <div className="flex-row justify-between">
-                <span className="text-secondary">UPDATED (UTC)</span>
-                <span className="font-mono">{statusData.retrieved_at.replace('T', ' ').replace('Z', '')}</span>
+              <div className="flex-row justify-between mt-2">
+                <span className="data-label">UPDATED</span>
+                <span className="data-value text-sm">{statusData.retrieved_at.substring(11, 19)}</span>
               </div>
-              <div className="flex-row justify-between">
-                <span className="text-secondary">OBJECTS CACHED</span>
-                <span className="font-mono font-bold">{statusData.object_count.toLocaleString()}</span>
+              <div className="flex-row justify-between mt-2">
+                <span className="data-label">OBJECTS</span>
+                <span className="data-value">{statusData.object_count.toLocaleString()}</span>
               </div>
-              <div className="flex-row justify-between">
-                <span className="text-secondary">STATUS</span>
-                <span className={statusData.status.includes('ERROR') ? 'text-danger font-bold' : 'text-safe font-bold'}>{statusData.status}</span>
-              </div>
+              
               <button 
-                className="btn btn-primary mt-4" 
+                className="btn btn-primary mt-4 w-full" 
                 onClick={() => refreshMutation.mutate()}
                 disabled={refreshMutation.isPending || statusData.mode !== 'LIVE'}
               >
-                <RefreshCw size={16} className={refreshMutation.isPending ? "spin" : ""} /> 
-                {refreshMutation.isPending ? 'REFRESHING...' : statusData.mode === 'LIVE' ? 'REFRESH DATA' : 'LIVE REFRESH DISABLED IN DEMO'}
+                <RefreshCw size={12} className={refreshMutation.isPending ? "spin" : ""} /> 
+                {refreshMutation.isPending ? 'SYNCING...' : statusData.mode === 'LIVE' ? 'SYNC DATALINK' : 'SYNC (DISABLED)'}
               </button>
             </div>
           ) : (
-            <div className="text-secondary mt-4">Loading status...</div>
+            <div className="text-secondary">NO SIGNAL</div>
           )}
         </div>
 
-        {/* RISK DISTRIBUTION */}
         <div className="panel">
-          <div className="panel-header">RISK DISTRIBUTION</div>
-          <div style={{ height: '200px', marginTop: '1rem' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 0, right: 0, left: -25, bottom: 0 }}>
-                <XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                <Tooltip contentStyle={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-color)', color: 'white' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
-                <Bar dataKey="count" radius={[2, 2, 0, 0]}>
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[entry.name as keyof typeof COLORS] || COLORS['UNKNOWN']} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-        
-        {/* SYSTEM VALIDATION / ACTION */}
-        <div className="panel flex-col" style={{ gap: '1rem' }}>
-          <div className="panel-header">SYSTEM VALIDATION</div>
+          <div className="panel-header"><Cpu size={14}/> SYSTEM VALIDATION</div>
           {validationData ? (
-            <div className="flex-col" style={{ gap: '0.25rem', fontSize: '0.85rem' }}>
-              <div className="flex-row justify-between">
-                <span className="text-secondary">Data Source</span>
-                <span className="font-mono text-info">{validationData.data_source}</span>
-              </div>
+            <div className="flex-col">
               {Object.entries(validationData.modules).map(([mod, stat]) => (
-                <div className="flex-row justify-between" key={mod}>
-                  <span className="text-secondary">{mod.replace('_', ' ').toUpperCase()}</span>
-                  <span className={stat === 'READY' ? 'text-safe font-mono font-bold' : 'text-danger font-mono font-bold'}>{stat as string}</span>
+                <div className="flex-row justify-between mt-1" key={mod}>
+                  <span className="data-label">{mod.replace('_', ' ')}</span>
+                  <span className={stat === 'READY' ? 'text-safe font-mono font-bold text-sm' : 'text-danger font-mono font-bold text-sm'}>{stat as string}</span>
                 </div>
               ))}
-              <div className="mt-2 text-secondary font-bold">SCIENTIFIC CHECKS</div>
+              <div className="mt-4 mb-2 text-primary font-bold text-sm" style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '4px' }}>SCIENTIFIC CHECKS</div>
               {Object.entries(validationData.scientific_checks).map(([chk, stat]) => (
-                <div className="flex-row justify-between" key={chk}>
-                  <span className="text-secondary">{chk.replace('_', ' ').toUpperCase()}</span>
-                  <span className={stat === 'PASS' ? 'text-safe font-mono font-bold' : 'text-danger font-mono font-bold'}>{stat as string}</span>
+                <div className="flex-row justify-between mt-1" key={chk}>
+                  <span className="data-label">{chk.replace('_', ' ')}</span>
+                  <span className={stat === 'PASS' ? 'text-safe font-mono font-bold text-sm' : 'text-danger font-mono font-bold text-sm'}>{stat as string}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-secondary">Loading validation status...</div>
+            <div className="text-secondary">RUNNING DIAGNOSTICS...</div>
           )}
+        </div>
 
-          <div className="panel-header mt-4">OPERATIONAL ACTIONS</div>
+        <div className="panel" style={{ flex: 1, borderBottom: 'none' }}>
+          <div className="panel-header">COMMAND</div>
           <button 
-            className="btn btn-primary mt-2 py-3 text-sm" 
+            className="btn btn-safe w-full mt-2" 
+            style={{ height: '40px' }}
             onClick={() => createAssessmentMutation.mutate()}
             disabled={createAssessmentMutation.isPending}
           >
-            <Play size={16} className={createAssessmentMutation.isPending ? "spin" : ""} /> 
-            {createAssessmentMutation.isPending ? 'RUNNING PIPELINE...' : 'START NEW ASSESSMENT'}
+            <Play size={14} className={createAssessmentMutation.isPending ? "spin" : ""} /> 
+            {createAssessmentMutation.isPending ? 'EXECUTING PIPELINE...' : 'INITIATE ASSESSMENT'}
           </button>
           
           <button 
-            className="btn btn-danger mt-2 py-2 text-sm badge-outline" 
+            className="btn btn-danger w-full mt-2" 
             onClick={() => resetMutation.mutate()}
             disabled={resetMutation.isPending}
-            style={{ width: '100%', display: 'flex', justifyContent: 'center' }}
           >
-            <RotateCcw size={16}/> 
-            {resetMutation.isPending ? 'RESETTING...' : 'RESET DEMO STATE'}
+            <RotateCcw size={14}/> 
+            {resetMutation.isPending ? 'RESETTING...' : 'RESET SYSTEM STATE'}
           </button>
         </div>
       </div>
 
-      {/* ASSESSMENT HISTORY LIST */}
-      <div className="panel">
-        <div className="panel-header mb-4">ASSESSMENT HISTORY</div>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>TIME (UTC)</th>
-              <th>SOURCE</th>
-              <th>PRIMARY</th>
-              <th>SECONDARY</th>
-              <th>RISK</th>
-              <th>STATUS</th>
-              <th>ACTION</th>
-            </tr>
-          </thead>
-          <tbody>
-            {assessments?.map((a: any) => (
-              <tr key={a.assessment_id}>
-                <td className="font-mono">{a.assessment_id.substring(0, 8)}</td>
-                <td className="font-mono">{a.generated_at.replace('T', ' ').substring(0, 19)}</td>
-                <td className="font-mono">{a.data_source}</td>
-                <td className="font-mono">{a.primary_object || '-'}</td>
-                <td className="font-mono">{a.secondary_object || '-'}</td>
-                <td className={`font-mono ${a.risk_class === 'CRITICAL' || a.risk_class === 'HIGH' ? 'text-danger font-bold' : ''}`}>
-                  {a.risk_class || '-'}
-                </td>
-                <td className="font-mono">
-                  <span className={`badge ${a.status === 'APPROVED' ? 'bg-safe' : a.status === 'REJECTED' ? 'text-danger badge-outline' : a.status === 'AWAITING_OPERATOR' ? 'text-warning badge-outline' : ''}`}>
-                    {a.status}
-                  </span>
-                </td>
-                <td>
-                  <button className="btn btn-primary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={() => navigate(`/conjunctions/${a.assessment_id}`)}>
-                    VIEW
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {!assessments?.length && (
-              <tr><td colSpan={8} className="text-center text-secondary py-4">No assessments found. Start a new assessment.</td></tr>
-            )}
-          </tbody>
-        </table>
+      {/* BOTTOM ANALYTICS STRIP */}
+      <div className="panel-region region-bottom">
+        <div className="flex-row w-full h-full">
+          <div className="panel h-full" style={{ width: '30%', borderBottom: 'none', borderRight: '1px solid var(--border-color)' }}>
+             <div className="panel-header">RISK DISTRIBUTION</div>
+             <div style={{ height: '120px', width: '100%' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 10, fontFamily: 'var(--font-mono)' }} />
+                    <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 10, fontFamily: 'var(--font-mono)' }} />
+                    <Tooltip contentStyle={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-color)', color: 'white', fontSize: '12px' }} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                    <Bar dataKey="count" radius={[0, 0, 0, 0]}>
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[entry.name as keyof typeof COLORS] || COLORS['UNKNOWN']} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+             </div>
+          </div>
+          
+          <div className="panel h-full flex-col" style={{ width: '20%', borderBottom: 'none', borderRight: '1px solid var(--border-color)', justifyContent: 'center' }}>
+            <div className="text-center text-secondary text-sm font-bold mb-2">CRITICAL EVENTS</div>
+            <div className="text-center font-mono font-bold text-danger" style={{ fontSize: '3rem', lineHeight: '1' }}>{highRiskCount}</div>
+            <div className="text-center text-secondary mt-2" style={{ fontSize: '0.65rem' }}>AWAITING OPERATOR ACTION</div>
+          </div>
+
+          <div className="panel h-full" style={{ flex: 1, borderBottom: 'none' }}>
+             <div className="panel-header">SYSTEM EVENTS LOG</div>
+             <div className="font-mono text-sm" style={{ overflowY: 'auto', maxHeight: '120px' }}>
+               {assessments?.slice(0, 6).map((a: any, i: number) => (
+                 <div key={i} className="flex-row-small justify-between mt-1" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '2px' }}>
+                   <span className="text-secondary">{a.generated_at.substring(11, 19)}</span>
+                   <span>Assessment <span className="text-primary">{a.assessment_id.substring(0,8)}</span> completed.</span>
+                   <span className={a.risk_class === 'CRITICAL' ? 'text-danger' : 'text-secondary'}>[{a.risk_class}]</span>
+                 </div>
+               ))}
+             </div>
+          </div>
+        </div>
       </div>
+
     </div>
   );
 }
