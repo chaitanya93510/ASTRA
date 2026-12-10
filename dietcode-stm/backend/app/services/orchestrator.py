@@ -103,8 +103,8 @@ class STMWorkflow:
             tle_a = TLEModel(line1=a_data["tle_line_1"], line2=a_data["tle_line_2"], object_id=obj_a_id)
             tle_b = TLEModel(line1=b_data["tle_line_1"], line2=b_data["tle_line_2"], object_id=obj_b_id)
             
-            assessment.primary_object = SpaceObject(object_id=obj_a_id, name=a_data.get("name", "Unknown"))
-            assessment.secondary_object = SpaceObject(object_id=obj_b_id, name=b_data.get("name", "Unknown"))
+            assessment.primary_object = SpaceObject(object_id=obj_a_id, name=a_data.get("name", "Unknown"), metadata={"tle_line_1": a_data["tle_line_1"], "tle_line_2": a_data["tle_line_2"]})
+            assessment.secondary_object = SpaceObject(object_id=obj_b_id, name=b_data.get("name", "Unknown"), metadata={"tle_line_1": b_data["tle_line_1"], "tle_line_2": b_data["tle_line_2"]})
 
             # 3. CONJUNCTION ANALYSIS
             t2 = time.time()

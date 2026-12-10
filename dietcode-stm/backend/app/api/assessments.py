@@ -46,6 +46,48 @@ def get_assessment(assessment_id: str):
         raise HTTPException(status_code=404, detail="Assessment not found")
     return assessment
 
+@router.get("/{assessment_id}/visualization")
+def get_assessment_visualization(assessment_id: str):
+    """
+    Returns the trajectory sequence for the primary and secondary objects
+    around the TCA for visualization purposes.
+    """
+    assessment = workflow.get_assessment(assessment_id)
+    if not assessment or not assessment.conjunction:
+        raise HTTPException(status_code=404, detail="Assessment or conjunction not found")
+        
+    try:
+        from backend.app.schemas.orbital import TLEModel
+        from backend.app.services.propagation import propagate_sequence
+        
+        # Reconstruct TLEs from metadata
+        tle_a = TLEModel(
+            line1=assessment.primary_object.metadata["tle_line_1"],
+            line2=assessment.primary_object.metadata["tle_line_2"],
+            object_id=assessment.primary_object.object_id
+        )
+        tle_b = TLEModel(
+            line1=assessment.secondary_object.metadata["tle_line_1"],
+            line2=assessment.secondary_object.metadata["tle_line_2"],
+            object_id=assessment.secondary_object.object_id
+        )
+        
+        start_time = assessment.conjunction.analysis_window_start
+        end_time = assessment.conjunction.analysis_window_end
+        
+        # Propagate every 10 minutes (600 seconds) for visualization
+        step = 600.0
+        
+        traj_a = propagate_sequence(tle_a, start_time, end_time, step)
+        traj_b = propagate_sequence(tle_b, start_time, end_time, step)
+        
+        return {
+            "primary_trajectory": [s.model_dump() for s in traj_a],
+            "secondary_trajectory": [s.model_dump() for s in traj_b]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Visualization data generation failed: {e}")
+
 @router.post("/{assessment_id}/approve", response_model=STMAssessment)
 def approve_maneuver(assessment_id: str, payload: Dict[str, str]):
     """Records operator approval for a recommended maneuver."""

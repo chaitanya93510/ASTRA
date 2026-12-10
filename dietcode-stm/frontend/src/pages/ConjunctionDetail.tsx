@@ -1,8 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchAssessmentById, approveAssessmentManeuver, rejectAssessment } from '../api/client';
-import { CheckCircle, XCircle, AlertTriangle, Cpu, Globe } from 'lucide-react';
+import { CheckCircle, XCircle, AlertTriangle, Cpu, Globe, ArrowLeft, BarChart2 } from 'lucide-react';
 import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import OrbitalVisualization from '../components/OrbitalVisualization';
 
 export default function ConjunctionDetail() {
   const { id } = useParams<{ id: string }>();
@@ -27,8 +28,13 @@ export default function ConjunctionDetail() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assessment', id] })
   });
 
-  if (isLoading) return <div className="panel"><h2 className="text-secondary">LOADING ASSESSMENT...</h2></div>;
-  if (isError || !assessment) return <div className="panel"><h2 className="text-danger">ASSESSMENT NOT FOUND</h2><button className="btn btn-primary mt-4" onClick={() => navigate('/')}>RETURN</button></div>;
+  if (isLoading) return <div className="p-4 font-mono text-secondary">LOADING ASSESSMENT TELEMETRY...</div>;
+  if (isError || !assessment) return (
+    <div className="flex-col w-full" style={{ height: '100%', alignItems: 'center', justifyContent: 'center', gap: '1rem', backgroundColor: 'var(--bg-main)' }}>
+      <h2 className="text-danger text-xl font-bold">ASSESSMENT DATA UNAVAILABLE</h2>
+      <button className="btn btn-primary mt-4" onClick={() => navigate('/')}><ArrowLeft size={14}/> RETURN TO OP CENTER</button>
+    </div>
+  );
 
   const cnj = assessment.conjunction;
   const risk = assessment.risk;
@@ -38,7 +44,7 @@ export default function ConjunctionDetail() {
   const operatorDecision = assessment.operator_decision;
   const reproducibility = assessment.reproducibility;
 
-  // Fake chart data for the Monte Carlo distribution visualization based on baseline stats
+  // Fake chart data for the Monte Carlo distribution visualization
   const getDistributionData = () => {
     if (!uncertainty?.baseline) return [];
     const mean = uncertainty.baseline.mean_miss_distance_km;
@@ -55,204 +61,235 @@ export default function ConjunctionDetail() {
   };
 
   return (
-    <div className="flex-col" style={{ gap: '2rem' }}>
+    <div className="control-room-grid">
       
-      {/* HEADER */}
-      <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderColor: assessment.status === 'FAILED' ? 'var(--color-danger)' : 'var(--border-color)' }}>
-        <div>
-          <div className="text-secondary text-sm">ASSESSMENT ID: {assessment.assessment_id}</div>
-          <h1 className="text-xl font-bold mt-2">STATUS: {assessment.status.replace('_', ' ')}</h1>
-          <div className="flex-row mt-4">
-            <span className="font-mono">{assessment.primary_object?.object_id || 'UNKNOWN'}</span>
-            <span className="text-secondary">vs</span>
-            <span className="font-mono">{assessment.secondary_object?.object_id || 'UNKNOWN'}</span>
-          </div>
-        </div>
-        <div className="flex-col" style={{ alignItems: 'flex-end' }}>
-          <div className="text-secondary text-sm">REPRODUCIBILITY</div>
-          <div className="text-xs font-mono">DEMO ID: {reproducibility?.demo_run_id || 'N/A'}</div>
-          <div className="text-xs font-mono">SEED: {reproducibility?.random_seed || 'N/A'}</div>
-        </div>
-      </div>
-
-      {assessment.error_message && (
-        <div className="panel" style={{ borderColor: 'var(--color-danger)' }}>
-          <h2 className="text-danger">SYSTEM FAILURE</h2>
-          <p className="font-mono mt-2">{assessment.error_message}</p>
-        </div>
-      )}
-
-      {/* PHYSICS VS ML SECTION */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-        {/* PHYSICAL METRICS */}
-        <div className="panel" style={{ borderTop: '4px solid var(--color-primary)' }}>
-          <div className="panel-header flex-row text-primary"><Globe size={18}/> PHYSICAL CONJUNCTION ANALYSIS</div>
-          {cnj ? (
-            <div className="flex-col mt-4" style={{ gap: '1rem' }}>
-              <div>
-                <div className="text-secondary text-sm">TIME OF CLOSEST APPROACH (TCA)</div>
-                <div className="font-mono font-bold text-lg">{cnj.tca.replace('T', ' ').substring(0, 19)} UTC</div>
-              </div>
-              <div>
-                <div className="text-secondary text-sm">MISS DISTANCE</div>
-                <div className="font-mono font-bold text-lg">{cnj.miss_distance_km.toFixed(2)} km</div>
-              </div>
-              <div>
-                <div className="text-secondary text-sm">RELATIVE VELOCITY</div>
-                <div className="font-mono font-bold text-lg">{cnj.relative_velocity_km_s.toFixed(2)} km/s</div>
-              </div>
-              <div className="text-xs text-secondary mt-2">Source of Truth: SGP4 Propagation Engine</div>
-            </div>
-          ) : (
-             <div className="text-secondary mt-4">Awaiting physics engine...</div>
-          )}
+      {/* LEFT OPERATIONS PANEL - PHYSICAL TRUTH */}
+      <div className="panel-region region-left">
+        <div className="panel" style={{ padding: '0.5rem 1rem' }}>
+          <button className="btn" onClick={() => navigate('/')} style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--text-secondary)' }}>
+            <ArrowLeft size={14}/> BACK
+          </button>
         </div>
 
-        {/* ML RISK ASSESSMENT */}
-        <div className="panel" style={{ borderTop: '4px solid var(--color-warning)' }}>
-          <div className="panel-header flex-row text-warning"><Cpu size={18}/> MODEL ASSESSMENT (DECISION SUPPORT)</div>
-          {risk ? (
-            <div className="flex-col mt-4" style={{ gap: '1rem' }}>
-              <div>
-                <div className="text-secondary text-sm">RISK CLASSIFICATION</div>
-                <div className="font-mono font-bold text-danger text-lg">{risk.risk_class}</div>
-              </div>
-              <div>
-                <div className="text-secondary text-sm">TENSORFLOW MODEL STATUS</div>
-                <div className="font-mono font-bold text-safe">INFERENCE COMPLETE</div>
-              </div>
-              <div>
-                <div className="text-secondary text-sm">PYTORCH PHYSICS-INFORMED TRAJECTORY</div>
-                <div className="font-mono font-bold text-safe">INFERENCE COMPLETE</div>
-              </div>
-              <div className="text-xs text-warning mt-2">Note: ML output is for decision support only. Not physical ground truth.</div>
-            </div>
-          ) : (
-            <div className="text-secondary mt-4">
-              {assessment.status === 'FAILED' ? 'RISK MODEL UNAVAILABLE' : 'Awaiting model inference...'}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* MONTE CARLO UNCERTAINTY */}
-      {uncertainty && (
-        <div className="panel">
-          <div className="panel-header">MONTE CARLO UNCERTAINTY ESTIMATE</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginTop: '1rem' }}>
-            <div>
-              <div className="text-secondary text-sm mb-4">BASELINE UNCERTAINTY ({uncertainty.baseline.sample_count} SAMPLES)</div>
-              <table className="data-table">
-                <tbody>
-                  <tr><td>MEAN MISS DISTANCE</td><td className="font-mono font-bold">{uncertainty.baseline.mean_miss_distance_km.toFixed(2)} km</td></tr>
-                  <tr><td>MEDIAN (P50)</td><td className="font-mono font-bold">{uncertainty.baseline.percentile_50_km.toFixed(2)} km</td></tr>
-                  <tr><td>WORST CASE (P01)</td><td className="font-mono font-bold text-danger">{uncertainty.baseline.percentile_1_km.toFixed(2)} km</td></tr>
-                  <tr><td>STANDARD DEVIATION</td><td className="font-mono font-bold">{uncertainty.baseline.standard_deviation_km.toFixed(2)} km</td></tr>
-                </tbody>
-              </table>
-              <div className="text-xs text-secondary mt-2">Requires prototype safety boundary verification.</div>
-            </div>
-            <div>
-               <div className="text-secondary text-sm mb-4">MISS DISTANCE DISTRIBUTION</div>
-               <div style={{ height: '150px' }}>
-                 <ResponsiveContainer width="100%" height="100%">
-                   <AreaChart data={getDistributionData()} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
-                     <XAxis dataKey="distance" tick={{ fill: 'var(--text-secondary)', fontSize: 12 }} />
-                     <Tooltip contentStyle={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-color)', color: 'white' }} />
-                     <Area type="monotone" dataKey="frequency" stroke="var(--color-info)" fill="var(--color-info)" fillOpacity={0.3} />
-                   </AreaChart>
-                 </ResponsiveContainer>
-               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MANEUVERS */}
-      {maneuvers && (
-        <div className="panel">
-          <div className="panel-header mb-4">SIMULATED MANEUVERS</div>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>MANEUVER</th>
-                <th>ΔV (m/s)</th>
-                <th>DIRECTION</th>
-                <th>MEDIAN MISS</th>
-                <th>P05 (SAFETY)</th>
-                <th>STATUS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {maneuvers.map((m: any) => {
-                const isRec = recommendation?.maneuver?.maneuver_id === m.maneuver.maneuver_id;
-                return (
-                  <tr key={m.maneuver.maneuver_id} style={{ backgroundColor: isRec ? 'rgba(16, 185, 129, 0.1)' : 'transparent' }}>
-                    <td className="font-mono font-bold">{m.maneuver.maneuver_id}</td>
-                    <td className="font-mono">{(m.maneuver.delta_v_magnitude * 1000).toFixed(2)}</td>
-                    <td className="font-mono">{m.maneuver.description}</td>
-                    <td className="font-mono">{m.monte_carlo_stats.median_miss_distance_km.toFixed(2)} km</td>
-                    <td className="font-mono">{m.monte_carlo_stats.percentile_5_km.toFixed(2)} km</td>
-                    <td>
-                      {isRec ? <span className="badge bg-safe">RECOMMENDED</span> : m.rejected ? <span className="badge badge-outline text-danger">REJECTED</span> : <span className="badge badge-outline">EVALUATED</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* RECOMMENDATION & OPERATOR DECISION */}
-      {recommendation && (
-        <div className="panel" style={{ borderColor: operatorDecision?.decision === 'APPROVED' ? 'var(--color-safe)' : operatorDecision?.decision === 'REJECTED' ? 'var(--color-danger)' : 'var(--color-info)' }}>
-          <div className="panel-header text-info mb-4">SYSTEM RECOMMENDATION vs OPERATOR DECISION</div>
+        <div className="panel text-center" style={{ borderBottom: assessment.status === 'FAILED' ? '2px solid var(--color-danger)' : '1px solid var(--border-color)' }}>
+          <div className="data-label mb-2">ASSESSMENT ID</div>
+          <div className="font-mono text-primary font-bold text-sm">{assessment.assessment_id}</div>
           
-          <div className="flex-row justify-between">
-            <div className="flex-col" style={{ gap: '0.5rem' }}>
-              <div className="text-sm text-secondary">SYSTEM RECOMMENDATION:</div>
-              <div className="text-xl font-bold font-mono">{recommendation.maneuver.maneuver_id}</div>
-              <div className="text-secondary">Expected Safety Improvement: <span className="font-mono text-primary">+{recommendation.risk_reduction_proxy.toFixed(2)} km</span></div>
-              <div className="text-secondary text-sm">Reason: Deterministic optimizer selected based on configured safety threshold and ΔV cost.</div>
+          <div className="mt-4 mb-2">
+            <span className={`badge ${assessment.status === 'APPROVED' ? 'bg-safe' : assessment.status === 'REJECTED' ? 'badge-outline text-danger' : assessment.status === 'FAILED' ? 'bg-danger' : 'badge-outline text-warning'}`}>
+              STATUS: {assessment.status.replace('_', ' ')}
+            </span>
+          </div>
+          
+          <div className="flex-row justify-between mt-4 font-mono font-bold">
+            <span className="text-info">{assessment.primary_object?.object_id || 'UNK'}</span>
+            <span className="text-secondary text-sm">vs</span>
+            <span className="text-info">{assessment.secondary_object?.object_id || 'UNK'}</span>
+          </div>
+        </div>
+
+        <div className="panel" style={{ flex: 1 }}>
+          <div className="panel-header text-primary"><Globe size={14}/> PHYSICAL ANALYSIS (TRUTH)</div>
+          {cnj ? (
+            <div className="flex-col mt-4">
+              <div className="data-group">
+                <div className="data-label">TCA (UTC)</div>
+                <div className="data-value">{cnj.tca.replace('T', ' ').substring(0, 19)}</div>
+              </div>
+              <div className="data-group">
+                <div className="data-label">MISS DISTANCE</div>
+                <div className="data-value large">{cnj.miss_distance_km.toFixed(2)} km</div>
+              </div>
+              <div className="data-group">
+                <div className="data-label">REL VELOCITY</div>
+                <div className="data-value">{cnj.relative_velocity_km_s.toFixed(2)} km/s</div>
+              </div>
+              <div className="text-secondary mt-4" style={{ fontSize: '0.65rem' }}>SRC: SGP4 PROPAGATION ENGINE</div>
+            </div>
+          ) : (
+             <div className="text-secondary font-mono mt-4">AWAITING PHYSICS ENGINE...</div>
+          )}
+        </div>
+      </div>
+
+      {/* MAIN OPERATIONS AREA - VISUALIZATION & UNCERTAINTY */}
+      <div className="panel-region region-main flex-col" style={{ padding: '0', display: 'grid', gridTemplateRows: '1fr 200px' }}>
+        
+        {/* 3D Conjunction Geometry */}
+        <div style={{ position: 'relative', borderBottom: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)' }}>
+          <div className="panel-header" style={{ position: 'absolute', top: '1rem', left: '1rem', zIndex: 10 }}>CONJUNCTION GEOMETRY</div>
+          <OrbitalVisualization assessmentId={id} conjunctionData={cnj} />
+        </div>
+
+        {/* Monte Carlo Distribution */}
+        <div style={{ padding: '1rem', backgroundColor: 'var(--bg-panel)' }}>
+           <div className="panel-header"><BarChart2 size={14}/> MONTE CARLO DISTRIBUTION</div>
+           {uncertainty ? (
+             <div style={{ height: '140px', marginTop: '0.5rem' }}>
+               <ResponsiveContainer width="100%" height="100%">
+                 <AreaChart data={getDistributionData()} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                   <XAxis dataKey="distance" tick={{ fill: 'var(--text-secondary)', fontSize: 10, fontFamily: 'var(--font-mono)' }} />
+                   <Tooltip contentStyle={{ backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-color)', color: 'white', fontSize: '12px' }} />
+                   <Area type="monotone" dataKey="frequency" stroke="var(--color-info)" fill="var(--color-info)" fillOpacity={0.15} />
+                 </AreaChart>
+               </ResponsiveContainer>
+             </div>
+           ) : (
+             <div className="text-secondary font-mono mt-4">AWAITING MONTE CARLO ENGINE...</div>
+           )}
+        </div>
+      </div>
+
+      {/* RIGHT ANALYSIS PANEL - ML & DECISION */}
+      <div className="panel-region region-right">
+        
+        {/* ML Risk Assessment */}
+        <div className="panel" style={{ borderTop: '2px solid var(--color-warning)' }}>
+          <div className="panel-header text-warning"><Cpu size={14}/> MODEL ASSESSMENT</div>
+          {risk ? (
+            <div className="flex-col mt-2">
+              <div className="flex-row justify-between">
+                <span className="data-label">CLASSIFICATION</span>
+                <span className={`data-value ${risk.risk_class === 'CRITICAL' ? 'text-danger' : 'text-warning'}`}>{risk.risk_class}</span>
+              </div>
+              <div className="flex-row justify-between mt-2">
+                <span className="data-label">TENSORFLOW STATUS</span>
+                <span className="text-safe font-mono font-bold text-sm">COMPLETE</span>
+              </div>
+              <div className="flex-row justify-between mt-2">
+                <span className="data-label">PYTORCH KINEMATICS</span>
+                <span className="text-safe font-mono font-bold text-sm">COMPLETE</span>
+              </div>
+              <div className="text-warning mt-4" style={{ fontSize: '0.65rem' }}>SUPPORT ONLY. NOT GROUND TRUTH.</div>
+            </div>
+          ) : (
+            <div className="text-secondary font-mono mt-2">
+              {assessment.status === 'FAILED' ? 'MODEL UNAVAILABLE' : 'INFERENCING...'}
+            </div>
+          )}
+        </div>
+
+        {/* DECISION SUPPORT */}
+        {recommendation && (
+          <div className="panel" style={{ flex: 1, borderColor: operatorDecision?.decision === 'APPROVED' ? 'var(--color-safe)' : operatorDecision?.decision === 'REJECTED' ? 'var(--color-danger)' : 'var(--color-info)' }}>
+            <div className="panel-header text-info mb-4">OPERATOR DECISION</div>
+            
+            <div className="flex-col mb-4">
+              <span className="data-label">SYS RECOMMENDATION</span>
+              <span className="data-value large text-primary">{recommendation.maneuver.maneuver_id}</span>
+              <span className="text-secondary text-sm mt-1">Expected safety +{recommendation.risk_reduction_proxy.toFixed(2)} km</span>
             </div>
             
-            <div className="flex-col" style={{ alignItems: 'flex-end', gap: '1rem' }}>
-              <div className="text-sm text-secondary">OPERATOR DECISION:</div>
-              {!operatorDecision ? (
-                <div className="flex-row">
-                  <button className="btn btn-danger" onClick={() => rejectMutation.mutate()} disabled={rejectMutation.isPending || approveMutation.isPending}>
-                    <XCircle size={16}/> {rejectMutation.isPending ? 'REJECTING...' : 'REJECT'}
-                  </button>
-                  <button className="btn btn-primary" onClick={() => approveMutation.mutate(recommendation.maneuver.maneuver_id)} disabled={approveMutation.isPending || rejectMutation.isPending}>
-                    <CheckCircle size={16}/> {approveMutation.isPending ? 'APPROVING...' : 'APPROVE'}
-                  </button>
-                </div>
-              ) : (
-                <div className={`badge text-lg p-4 ${operatorDecision.decision === 'APPROVED' ? 'bg-safe' : 'badge-outline text-danger'}`}>
-                  {operatorDecision.decision}
-                </div>
-              )}
+            {!operatorDecision ? (
+              <div className="flex-col" style={{ gap: '0.5rem', marginTop: 'auto' }}>
+                <button className="btn btn-safe w-full py-2" onClick={() => approveMutation.mutate(recommendation.maneuver.maneuver_id)} disabled={approveMutation.isPending || rejectMutation.isPending}>
+                  <CheckCircle size={14}/> {approveMutation.isPending ? 'TRANSMITTING...' : 'APPROVE'}
+                </button>
+                <button className="btn btn-danger w-full" onClick={() => rejectMutation.mutate()} disabled={rejectMutation.isPending || approveMutation.isPending}>
+                  <XCircle size={14}/> {rejectMutation.isPending ? 'PROCESSING...' : 'REJECT'}
+                </button>
+              </div>
+            ) : (
+              <div className="mt-auto">
+                 <div className="data-label mb-2">FINAL DECISION</div>
+                 <div className={`badge w-full text-center py-2 ${operatorDecision.decision === 'APPROVED' ? 'bg-safe text-safe' : 'badge-outline text-danger'}`}>
+                   {operatorDecision.decision}
+                 </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* COMMAND PACKAGE */}
+        {operatorDecision?.decision === 'APPROVED' && operatorDecision.simulated_command_package && (
+          <div className="panel" style={{ backgroundColor: '#000', border: '1px dashed var(--color-warning)' }}>
+            <div className="text-warning font-bold flex-row-small mb-2 text-sm"><AlertTriangle size={14}/> SIMULATED COMMAND</div>
+            <pre className="font-mono text-secondary" style={{ fontSize: '0.65rem', whiteSpace: 'pre-wrap' }}>
+              STATUS:  <span className="text-safe">{operatorDecision.simulated_command_package.status}</span>{'\n'}
+              EXEC:    {operatorDecision.simulated_command_package.execution_time}{'\n'}
+              ΔV(m/s): {operatorDecision.simulated_command_package.delta_v_m_s.toFixed(2)}{'\n'}
+              {'\n'}
+              <span className="text-danger font-bold">{operatorDecision.simulated_command_package.warning}</span>
+            </pre>
+          </div>
+        )}
+
+        <div className="panel" style={{ borderBottom: 'none' }}>
+           <div className="data-label">REPRODUCIBILITY</div>
+           <div className="text-secondary font-mono" style={{ fontSize: '0.65rem' }}>
+             DEMO ID: {reproducibility?.demo_run_id || 'N/A'}<br/>
+             SEED: {reproducibility?.random_seed || 'N/A'}
+           </div>
+        </div>
+
+      </div>
+
+      {/* BOTTOM ANALYTICS STRIP */}
+      <div className="panel-region region-bottom">
+        
+        {/* BASELINE UNCERTAINTY */}
+        {uncertainty && (
+          <div className="panel h-full" style={{ width: '240px', borderBottom: 'none', borderRight: '1px solid var(--border-color)' }}>
+            <div className="panel-header">BASELINE UNCERTAINTY</div>
+            <div className="flex-col mt-2">
+              <div className="flex-row justify-between">
+                <span className="data-label">MEAN</span>
+                <span className="data-value">{uncertainty.baseline.mean_miss_distance_km.toFixed(2)} km</span>
+              </div>
+              <div className="flex-row justify-between mt-1">
+                <span className="data-label">MEDIAN (P50)</span>
+                <span className="data-value">{uncertainty.baseline.percentile_50_km.toFixed(2)} km</span>
+              </div>
+              <div className="flex-row justify-between mt-1">
+                <span className="data-label">WORST (P01)</span>
+                <span className="data-value text-danger">{uncertainty.baseline.percentile_1_km.toFixed(2)} km</span>
+              </div>
+              <div className="flex-row justify-between mt-1">
+                <span className="data-label">STD DEV</span>
+                <span className="data-value">{uncertainty.baseline.standard_deviation_km.toFixed(2)} km</span>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* COMMAND PACKAGE */}
-      {operatorDecision?.decision === 'APPROVED' && operatorDecision.simulated_command_package && (
-        <div className="panel" style={{ backgroundColor: '#111827', border: '1px dashed var(--color-warning)' }}>
-          <div className="text-warning font-bold flex-row mb-4"><AlertTriangle size={18}/> SIMULATED COMMAND PACKAGE (NO FLIGHT UPLINK)</div>
-          <pre className="font-mono text-sm text-secondary">
-            STATUS:           <span className="text-safe">{operatorDecision.simulated_command_package.status}</span>{'\n'}
-            ASSESSMENT ID:    {operatorDecision.simulated_command_package.assessment_id}{'\n'}
-            EXECUTION TIME:   {operatorDecision.simulated_command_package.execution_time}{'\n'}
-            ΔV (m/s):         {operatorDecision.simulated_command_package.delta_v_m_s.toFixed(2)}{'\n'}
-            SOURCE:           {operatorDecision.simulated_command_package.source}{'\n'}
-            {'\n'}
-            <span className="text-danger font-bold">WARNING:          {operatorDecision.simulated_command_package.warning}</span>
-          </pre>
-        </div>
-      )}
+        {/* MANEUVERS TABLE */}
+        {maneuvers && (
+          <div className="panel h-full" style={{ flex: 1, borderBottom: 'none', padding: 0 }}>
+            <div className="panel-header" style={{ padding: '0.75rem 1rem 0 1rem' }}>SIMULATED MANEUVERS EVALUATION</div>
+            <div style={{ overflowY: 'auto', height: 'calc(100% - 30px)' }}>
+              <table className="data-table">
+                <thead style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-panel)' }}>
+                  <tr>
+                    <th>MANEUVER ID</th>
+                    <th>ΔV (m/s)</th>
+                    <th>DIRECTION</th>
+                    <th>MEDIAN MISS</th>
+                    <th>P05 (SAFETY)</th>
+                    <th>EVAL STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {maneuvers.map((m: any) => {
+                    const isRec = recommendation?.maneuver?.maneuver_id === m.maneuver.maneuver_id;
+                    return (
+                      <tr key={m.maneuver.maneuver_id} style={{ backgroundColor: isRec ? 'rgba(16, 185, 129, 0.1)' : 'transparent' }}>
+                        <td className="font-bold text-primary">{m.maneuver.maneuver_id}</td>
+                        <td>{(m.maneuver.delta_v_magnitude * 1000).toFixed(2)}</td>
+                        <td>{m.maneuver.description}</td>
+                        <td>{m.monte_carlo_stats.median_miss_distance_km.toFixed(2)} km</td>
+                        <td>{m.monte_carlo_stats.percentile_5_km.toFixed(2)} km</td>
+                        <td>
+                          {isRec ? <span className="badge bg-safe" style={{border: 'none', color: 'var(--color-safe)'}}>RECOMMENDED</span> : m.rejected ? <span className="badge badge-outline text-danger">REJECTED</span> : <span className="badge badge-outline">EVALUATED</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
 
     </div>
   );
